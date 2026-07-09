@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="theme-color" content="#0d1a17" />
+<title>Bankroll — ポーカー収支</title>
+<style>
+  :root{
+    --bg1:#16302a; --bg2:#0d1a17; --bg3:#0a1210;
+    --text:#e8ece9; --muted:#8ba39a; --dim:#6f8078;
+    --gold:#e3b23c; --pos:#4ade80; --neg:#f87171;
+    --surface:rgba(255,255,255,0.03);
+    --line:rgba(255,255,255,0.06);
+    --line2:rgba(255,255,255,0.10);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    background:radial-gradient(120% 90% at 50% -10%, var(--bg1) 0%, var(--bg2) 45%, var(--bg3) 100%);
+    background-attachment:fixed;
+    color:var(--text);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+    padding-bottom:110px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:560px;margin:0 auto;padding:0 16px;}
+  .num{font-variant-numeric:tabular-nums;}
+
+  /* header */
+  header{padding-top:28px;padding-bottom:8px;}
+  .eyebrow-row{display:flex;align-items:center;justify-content:space-between;}
+  .eyebrow{display:flex;align-items:center;gap:8px;color:var(--gold);
+    letter-spacing:4px;font-size:12px;font-weight:600;text-transform:uppercase;}
+  .eyebrow .suits{font-size:14px;letter-spacing:2px;}
+  .backup-btn{display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;
+    border:1px solid var(--line2);background:var(--surface);color:var(--muted);
+    font-size:12.5px;font-weight:600;cursor:pointer;}
+  .backup-btn:hover{color:var(--text);}
+  .total-label{font-size:13px;color:var(--muted);margin-top:14px;}
+  .total-value{font-size:44px;font-weight:700;line-height:1.1;margin-top:2px;}
+
+  /* tabs */
+  .tabs{display:flex;gap:8px;margin:14px 0 8px;}
+  .tabs.period-tabs{margin-top:0;margin-bottom:18px;}
+  .tabs.period-tabs.with-nav{margin-bottom:8px;}
+  .period-nav{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:18px;}
+  .period-nav button{width:42px;height:38px;border:1px solid var(--line2);background:var(--surface);
+    color:var(--text);border-radius:10px;font-size:14px;cursor:pointer;}
+  .period-nav button:active{background:rgba(255,255,255,0.06);}
+  .period-label{font-size:15px;font-weight:700;min-width:120px;text-align:center;font-variant-numeric:tabular-nums;}
+  .tab{flex:1;padding:9px 0;border-radius:10px;border:1px solid var(--line2);
+    background:transparent;color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;}
+  .tab.active{border-color:var(--gold);background:rgba(227,178,60,0.12);color:var(--gold);}
+
+  /* chart */
+  .chart{background:var(--surface);border:1px solid var(--line);border-radius:16px;
+    padding:14px 14px 10px;margin-bottom:16px;}
+  .chart svg{display:block;width:100%;height:auto;}
+  .chart-ctrl{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+  .seg{display:inline-flex;background:rgba(0,0,0,0.25);border:1px solid var(--line2);
+    border-radius:9px;overflow:hidden;}
+  .seg-btn{padding:6px 13px;border:none;background:transparent;color:var(--muted);
+    font-size:12.5px;font-weight:600;cursor:pointer;}
+  .seg-btn.active{background:rgba(227,178,60,0.15);color:var(--gold);}
+  .chart-empty{height:130px;display:flex;align-items:center;justify-content:center;
+    color:var(--dim);font-size:13px;text-align:center;padding:0 20px;}
+
+  /* stats */
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:22px;}
+  .stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 14px;}
+  .stat .label{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;}
+  .stat .value{margin-top:6px;font-size:22px;font-weight:700;}
+
+  /* list */
+  .section-title{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:1px;margin-bottom:10px;}
+  .rows{display:flex;flex-direction:column;gap:10px;}
+  .row{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;}
+  .row-head{width:100%;display:flex;align-items:center;gap:12px;padding:13px 14px;
+    background:transparent;border:none;cursor:pointer;text-align:left;color:inherit;}
+  .row-main{flex:1;min-width:0;}
+  .row-top{display:flex;align-items:center;gap:8px;}
+  .badge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:6px;letter-spacing:.5px;}
+  .badge.cash{background:rgba(74,222,128,0.12);color:var(--pos);}
+  .badge.tourney{background:rgba(227,178,60,0.15);color:var(--gold);}
+  .row-venue{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .row-sub{font-size:12px;color:var(--muted);margin-top:3px;}
+  .row-hands{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
+  .rh{font-size:11.5px;color:var(--muted);background:rgba(255,255,255,0.05);
+    border:1px solid rgba(255,255,255,0.06);border-radius:6px;padding:2px 7px;}
+  .rh b{font-weight:700;color:#cdd6d1;letter-spacing:.3px;}
+  .row-amt{font-size:17px;font-weight:700;white-space:nowrap;}
+  .row-detail{padding:0 14px 13px;border-top:1px solid var(--line);}
+  .detail-meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--muted);padding:11px 0;}
+  .detail-note{font-size:13px;color:#c3d0ca;background:rgba(0,0,0,0.2);border-radius:8px;padding:8px 10px;margin-bottom:10px;white-space:pre-wrap;word-break:break-word;}
+  .detail-actions{display:flex;gap:8px;}
+  .mini-btn{display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9px;border:none;
+    font-size:13px;font-weight:600;cursor:pointer;}
+  .mini-edit{background:rgba(255,255,255,0.06);color:var(--text);}
+  .mini-del{background:rgba(248,113,113,0.12);color:var(--neg);}
+
+  .pos{color:var(--pos);} .neg{color:var(--neg);}
+
+  .empty{text-align:center;padding:40px 20px;color:var(--dim);
+    border:1px dashed var(--line2);border-radius:16px;}
+  .empty .suits{font-size:26px;margin-bottom:8px;}
+  .empty .big{font-size:14px;margin-bottom:4px;color:var(--muted);}
+
+  /* fab */
+  .fab{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+    display:flex;align-items:center;gap:8px;padding:14px 26px;border-radius:999px;border:none;
+    background:var(--gold);color:#12211d;font-size:15px;font-weight:700;cursor:pointer;
+    box-shadow:0 8px 24px rgba(227,178,60,0.35);z-index:40;}
+  .fab .plus{font-size:20px;font-weight:800;line-height:1;}
+
+  /* modal */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;
+    align-items:flex-end;justify-content:center;z-index:60;}
+  .sheet{width:100%;max-width:560px;max-height:92vh;overflow-y:auto;background:#0f1c18;
+    border-top-left-radius:22px;border-top-right-radius:22px;border:1px solid var(--line2);
+    padding:18px 18px 26px;}
+  .sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+  .sheet-title{font-size:15px;font-weight:700;}
+  .x{background:none;border:none;color:var(--muted);cursor:pointer;font-size:22px;line-height:1;padding:0 4px;}
+
+  .type-toggle{display:flex;gap:8px;margin-bottom:16px;}
+  .type-opt{flex:1;padding:11px 0;border-radius:10px;border:1px solid var(--line2);
+    background:transparent;color:var(--muted);font-weight:600;font-size:14px;cursor:pointer;}
+  .type-opt.active{border-color:var(--gold);background:rgba(227,178,60,0.12);color:var(--gold);}
+
+  label.field{display:block;margin-bottom:14px;}
+  .field-label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px;font-weight:600;}
+  .row2{display:flex;gap:12px;}
+  .row2>div{flex:1;}
+  input,textarea{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line2);
+    background:rgba(0,0,0,0.25);color:var(--text);font-size:16px;outline:none;font-family:inherit;}
+  input:focus,textarea:focus{border-color:rgba(227,178,60,0.5);}
+  textarea{resize:vertical;}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;}
+
+  .preview{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;
+    border-radius:12px;background:rgba(0,0,0,0.25);margin-bottom:16px;}
+  .preview .lbl{color:var(--muted);font-size:13px;}
+  .preview .val{font-size:20px;font-weight:700;}
+
+  .primary{width:100%;padding:15px 0;border-radius:12px;border:none;background:var(--gold);
+    color:#12211d;font-size:16px;font-weight:700;cursor:pointer;}
+  .ghost{padding:13px 18px;border-radius:11px;border:1px solid var(--line2);
+    background:rgba(255,255,255,0.04);color:var(--text);font-weight:600;font-size:14.5px;cursor:pointer;}
+
+  .bk-tabs{display:flex;gap:8px;margin-bottom:16px;}
+  .bk-tab{flex:1;padding:10px 0;border-radius:10px;border:1px solid var(--line2);
+    background:transparent;color:var(--muted);font-weight:600;font-size:14px;cursor:pointer;}
+  .bk-tab.active{border-color:var(--gold);background:rgba(227,178,60,0.12);color:var(--gold);}
+  .hint{font-size:13px;color:var(--muted);line-height:1.7;margin-top:0;}
+  .small{font-size:11.5px;color:var(--dim);line-height:1.6;}
+  .file-label{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 0;
+    border-radius:11px;border:1px dashed var(--line2);background:var(--surface);
+    color:var(--muted);font-weight:600;font-size:14px;cursor:pointer;margin-bottom:12px;}
+  .result{font-size:13px;padding:10px 12px;border-radius:10px;margin-bottom:12px;}
+  .result.ok{background:rgba(74,222,128,0.12);color:var(--pos);}
+  .result.err{background:rgba(248,113,113,0.12);color:var(--neg);}
+  .btn-row{display:flex;gap:10px;}
+  .btn-row>button{flex:1;}
+  .buyin-box{background:rgba(0,0,0,0.15);border:1px solid var(--line);border-radius:12px;
+    padding:12px 12px 11px;margin-bottom:14px;}
+  .sub-label{display:block;font-size:11.5px;color:var(--dim);margin-bottom:5px;}
+  .preset-row{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px;}
+  .chip{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border-radius:999px;
+    background:rgba(227,178,60,0.12);border:1px solid rgba(227,178,60,0.32);color:var(--gold);
+    font-size:13px;font-weight:600;cursor:pointer;}
+  .chip-x{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;
+    border-radius:999px;background:rgba(0,0,0,0.28);color:var(--muted);font-size:12px;line-height:1;}
+  .chip-add{padding:7px 11px;border-radius:999px;background:transparent;border:1px dashed var(--line2);
+    color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;}
+  .preset-empty{font-size:12px;color:var(--dim);padding:2px 0 4px;}
+  .stepper{display:flex;align-items:center;border:1px solid var(--line2);border-radius:10px;
+    overflow:hidden;background:rgba(0,0,0,0.25);height:46px;}
+  .stepper button{flex:0 0 auto;width:46px;height:46px;border:none;background:transparent;
+    color:var(--text);font-size:22px;line-height:1;cursor:pointer;}
+  .stepper button:active{background:rgba(255,255,255,0.06);}
+  .stepper .count{flex:1;text-align:center;font-size:16px;font-weight:700;}
+  .buyin-total{margin-top:9px;font-size:13px;color:var(--muted);}
+  .buyin-total span{color:var(--text);font-weight:700;}
+  .chip-rate{font-weight:600;font-size:11.5px;opacity:0.82;}
+  .conv{font-size:12px;color:var(--muted);margin-top:6px;min-height:1px;}
+  .rate-line{display:flex;align-items:center;gap:6px;margin-top:9px;flex-wrap:wrap;}
+  .rate-line input{width:76px;padding:9px 10px;}
+  .rate-line span{font-size:13px;color:var(--muted);}
+  .hands-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .hand-cell{display:flex;align-items:center;justify-content:space-between;
+    background:rgba(0,0,0,0.22);border:1px solid var(--line);border-radius:10px;padding:5px 6px 5px 12px;}
+  .hand-name{font-weight:700;font-size:14px;letter-spacing:.5px;}
+  .hand-stepper{display:flex;align-items:center;}
+  .hand-stepper button{width:34px;height:34px;border:none;background:transparent;color:var(--text);
+    font-size:19px;line-height:1;cursor:pointer;border-radius:8px;}
+  .hand-stepper button:active{background:rgba(255,255,255,0.06);}
+  .hand-stepper .hc{min-width:20px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;}
+  .hands-summary{background:var(--surface);border:1px solid var(--line);border-radius:14px;
+    padding:13px 14px;margin-bottom:22px;}
+  .hs-title{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:1px;margin-bottom:8px;}
+  .hs-row{display:flex;gap:8px;flex-wrap:wrap;}
+  .hs-item{display:flex;align-items:baseline;gap:5px;background:rgba(0,0,0,0.2);
+    border-radius:8px;padding:6px 11px;}
+  .hs-item .hn{font-weight:700;font-size:13px;letter-spacing:.5px;}
+  .hs-item .hv{font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;}
+  .total-bb{font-size:15px;font-weight:600;margin-top:2px;color:var(--muted);}
+  .row-bb{font-weight:700;}
+  .hidden{display:none;}
+</style>
+</head>
+<body>
+  <div class="wrap" id="app"></div>
+
+  <button class="fab" data-action="add">
+    <span class="plus">＋</span> セッションを追加
+  </button>
+
+  <div id="modal-root"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var STORAGE_KEY = "poker-sessions-v1";
+  var PRESET_KEY = "poker-buyin-presets-v1";
+  var VENUE_KEY = "poker-venue-presets-v1";
+  var STAKE_KEY = "poker-stake-presets-v1";
+  var state = { sessions: [], filter: "all", period: "all", periodYear: 0, periodMonth: 0, chartType: "cumulative", chartUnit: "yen", expanded: {}, presets: [], venues: [], stakes: [] };
+  (function(){ var n = new Date(); state.periodYear = n.getFullYear(); state.periodMonth = n.getMonth() + 1; })();
+
+  // ---- load ----
+  try {
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) state.sessions = JSON.parse(raw) || [];
+  } catch (e) { state.sessions = []; }
+  try {
+    var rawP = localStorage.getItem(PRESET_KEY);
+    if (rawP) state.presets = JSON.parse(rawP) || [];
+  } catch (e) { state.presets = []; }
+  // normalize legacy numeric presets -> {v, u:'yen'}
+  state.presets = (state.presets || []).map(function(p){
+    return (typeof p === "object" && p !== null) ? { v: Number(p.v), u: p.u || "yen" } : { v: Number(p), u: "yen" };
+  });
+  try {
+    var rawV = localStorage.getItem(VENUE_KEY);
+    if (rawV) state.venues = JSON.parse(rawV) || [];
+  } catch (e) { state.venues = []; }
+  try {
+    var rawS = localStorage.getItem(STAKE_KEY);
+    if (rawS) state.stakes = JSON.parse(rawS) || [];
+  } catch (e) { state.stakes = []; }
+  // normalize legacy {name,bb} -> {name,chips,yen}
+  state.stakes = (state.stakes || []).map(function(s){
+    if (s && (s.yen != null || s.chips != null)) return { name: s.name, chips: s.chips != null ? s.chips : null, yen: s.yen != null ? s.yen : null };
+    return { name: s ? s.name : "", chips: null, yen: (s && s.bb != null) ? s.bb : null };
+  });
+
+  function save(){
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.sessions)); }
+    catch (e) { alert("保存できませんでした。ブラウザの設定でデータ保存が無効になっている可能性があります。"); }
+  }
+
+  function savePresets(){ try { localStorage.setItem(PRESET_KEY, JSON.stringify(state.presets)); } catch (e) {} }
+  function saveVenues(){ try { localStorage.setItem(VENUE_KEY, JSON.stringify(state.venues)); } catch (e) {} }
+  function saveStakes(){ try { localStorage.setItem(STAKE_KEY, JSON.stringify(state.stakes)); } catch (e) {} }
+
+  // ---- helpers ----
+  function yen(n){
+    n = Math.round(n);
+    var sign = n < 0 ? "-" : n > 0 ? "+" : "";
+    return sign + "¥" + Math.abs(n).toLocaleString("ja-JP");
+  }
+  function yenPlain(n){ return "¥" + Math.round(n).toLocaleString("ja-JP"); }
+  function pad(x){ return String(x).padStart(2,"0"); }
+  function todayStr(){
+    var d = new Date();
+    return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+  }
+  function esc(s){
+    return String(s == null ? "" : s)
+      .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+      .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+  }
+  function cls(n){ return n > 0 ? "pos" : n < 0 ? "neg" : ""; }
+
+  function periodMatch(s){
+    if (state.period === "all") return true;
+    var d = s.date || "";
+    if (state.period === "year") return d.slice(0,4) === String(state.periodYear);
+    if (state.period === "month") return d.slice(0,7) === (state.periodYear + "-" + pad(state.periodMonth));
+    return true;
+  }
+
+  function shiftPeriod(dir){
+    if (state.period === "year"){
+      state.periodYear += dir;
+    } else if (state.period === "month"){
+      var m = state.periodMonth + dir, y = state.periodYear;
+      if (m < 1){ m = 12; y -= 1; } else if (m > 12){ m = 1; y += 1; }
+      state.periodMonth = m; state.periodYear = y;
+    }
+    render();
+  }
+
+  function filtered(){
+    var list = state.filter === "all"
+      ? state.sessions
+      : state.sessions.filter(function(s){ return s.type === state.filter; });
+    return list.filter(periodMatch);
+  }
+
+  function computeStats(list){
+    var n = list.length;
+    var total = list.reduce(function(a,x){ return a + x.profit; }, 0);
+    var wins = list.filter(function(x){ return x.profit > 0; }).length;
+    var hours = list.reduce(function(a,x){ return a + (Number(x.hours)||0); }, 0);
+    return {
+      n: n, total: total,
+      winRate: n ? (wins/n)*100 : 0,
+      avg: n ? total/n : 0,
+      hours: hours,
+      perHour: hours ? total/hours : null
+    };
+  }
+
+  function sortDesc(list){
+    return list.slice().sort(function(a,b){
+      if (a.date === b.date) return b.id - a.id;
+      return a.date < b.date ? 1 : -1;
+    });
+  }
+  function sortAsc(list){
+    return list.slice().sort(function(a,b){
+      if (a.date === b.date) return a.id - b.id;
+      return a.date < b.date ? -1 : 1;
+    });
+  }
+
+  // ---- chart ----
+  function shortDate(d){ return d ? d.slice(5).replace("-","/") : ""; }
+  function monthLabel(ym){ var p=(ym||"").split("-"); return p.length>1 ? (parseInt(p[1],10)+"月") : ym; }
+  function axisLabel(v, unit){
+    if (unit === "bb") return String(Math.round(v));
+    var a = Math.abs(v), s = v < 0 ? "-" : "";
+    return a >= 10000 ? s + (Math.round(a/1000)/10) + "万" : s + Math.round(a).toLocaleString("ja-JP");
+  }
+  function axisTicks(lo, hi){
+    var ts = [hi];
+    if (lo < 0 && hi > 0) ts.push(0);
+    if (lo !== hi) ts.push(lo);
+    return ts;
+  }
+  function sessVal(s, unit){
+    return unit === "bb" ? (s.bbRate ? s.profit / s.bbRate : 0) : s.profit;
+  }
+  function emptyChart(unit){
+    return '<div class="chart-empty">'+(unit==="bb"?"BBレートを設定したセッションがまだありません":"表示するデータがありません")+'</div>';
+  }
+
+  function chartControls(){
+    var t = state.chartType, u = state.chartUnit;
+    return '<div class="chart-ctrl">'
+      + '<div class="seg">'
+      +   '<button class="seg-btn'+(t==="cumulative"?" active":"")+'" data-action="chart-type" data-ctype="cumulative">推移</button>'
+      +   '<button class="seg-btn'+(t==="monthly"?" active":"")+'" data-action="chart-type" data-ctype="monthly">月別</button>'
+      + '</div>'
+      + '<div class="seg">'
+      +   '<button class="seg-btn'+(u==="yen"?" active":"")+'" data-action="chart-unit" data-cunit="yen">円</button>'
+      +   '<button class="seg-btn'+(u==="bb"?" active":"")+'" data-action="chart-unit" data-cunit="bb">BB</button>'
+      + '</div>'
+      + '</div>';
+  }
+
+  function cumulativeSVG(list, unit){
+    if (unit === "bb" && !list.some(function(s){ return s.bbRate; })) return emptyChart(unit);
+    var sorted = sortAsc(list);
+    var run = 0, pts = [0], dates = [""];
+    sorted.forEach(function(s){ run += sessVal(s, unit); pts.push(run); dates.push(s.date); });
+    if (pts.length < 2) return emptyChart(unit);
+
+    var W=520,H=180,padL=48,padR=12,padT=12,padB=24;
+    var plotW=W-padL-padR, plotH=H-padT-padB;
+    var lo=Math.min.apply(null,pts.concat([0])), hi=Math.max.apply(null,pts.concat([0]));
+    var range=(hi-lo)||1, n=pts.length;
+    function X(i){ return padL + (n>1 ? (i/(n-1))*plotW : plotW/2); }
+    function Y(v){ return padT + (1-(v-lo)/range)*plotH; }
+
+    var grid="";
+    axisTicks(lo,hi).forEach(function(t){
+      var y=Y(t);
+      grid += '<line x1="'+padL+'" y1="'+y.toFixed(1)+'" x2="'+(W-padR)+'" y2="'+y.toFixed(1)+'" stroke="rgba(255,255,255,'+(t===0?"0.22":"0.07")+')" stroke-width="1"/>'
+        + '<text x="'+(padL-6)+'" y="'+(y+3.5).toFixed(1)+'" text-anchor="end" font-size="11" fill="#6f8078">'+axisLabel(t,unit)+'</text>';
+    });
+
+    var line="";
+    pts.forEach(function(v,i){ line += (i===0?"M":"L")+X(i).toFixed(1)+" "+Y(v).toFixed(1)+" "; });
+    var base=(padT+plotH).toFixed(1);
+    var area=line+"L "+X(n-1).toFixed(1)+" "+base+" L "+padL.toFixed(1)+" "+base+" Z";
+    var lastX=X(n-1).toFixed(1), lastY=Y(pts[n-1]).toFixed(1);
+
+    var xlab="";
+    var d0=shortDate(dates[1]), d1=shortDate(dates[n-1]);
+    if (d0) xlab += '<text x="'+padL+'" y="'+(H-7)+'" text-anchor="start" font-size="11" fill="#6f8078">'+d0+'</text>';
+    if (d1 && d1!==d0) xlab += '<text x="'+(W-padR)+'" y="'+(H-7)+'" text-anchor="end" font-size="11" fill="#6f8078">'+d1+'</text>';
+
+    return '<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;">'
+      + '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0%" stop-color="#e3b23c" stop-opacity="0.32"/>'
+      + '<stop offset="100%" stop-color="#e3b23c" stop-opacity="0"/></linearGradient></defs>'
+      + grid
+      + '<path d="'+area+'" fill="url(#g)"/>'
+      + '<path d="'+line+'" fill="none" stroke="#e3b23c" stroke-width="2.2"/>'
+      + '<circle cx="'+lastX+'" cy="'+lastY+'" r="3.5" fill="#e3b23c"/>'
+      + xlab
+      + '</svg>';
+  }
+
+  function monthlySVG(list, unit){
+    if (unit === "bb" && !list.some(function(s){ return s.bbRate; })) return emptyChart(unit);
+    var byMonth={};
+    list.forEach(function(s){
+      var m=(s.date||"").slice(0,7); if(!m) return;
+      byMonth[m]=(byMonth[m]||0)+sessVal(s, unit);
+    });
+    var months=Object.keys(byMonth).sort();
+    if (months.length===0) return emptyChart(unit);
+
+    var W=520,H=180,padL=48,padR=12,padT=12,padB=24;
+    var plotW=W-padL-padR, plotH=H-padT-padB;
+    var vals=months.map(function(m){return byMonth[m];});
+    var lo=Math.min.apply(null,vals.concat([0])), hi=Math.max.apply(null,vals.concat([0]));
+    var range=(hi-lo)||1;
+    function Y(v){ return padT+(1-(v-lo)/range)*plotH; }
+    var zeroY=Y(0), nBars=months.length, slot=plotW/nBars, bw=Math.min(slot*0.62, 44);
+
+    var grid="";
+    axisTicks(lo,hi).forEach(function(t){
+      var y=Y(t);
+      grid += '<line x1="'+padL+'" y1="'+y.toFixed(1)+'" x2="'+(W-padR)+'" y2="'+y.toFixed(1)+'" stroke="rgba(255,255,255,'+(t===0?"0.22":"0.07")+')" stroke-width="1"/>'
+        + '<text x="'+(padL-6)+'" y="'+(y+3.5).toFixed(1)+'" text-anchor="end" font-size="11" fill="#6f8078">'+axisLabel(t,unit)+'</text>';
+    });
+
+    var bars="", xlab="", step = nBars>7 ? Math.ceil(nBars/6) : 1;
+    months.forEach(function(m,i){
+      var v=byMonth[m], cx=padL + slot*i + slot/2, y=Y(v);
+      var top=Math.min(y,zeroY), h=Math.max(Math.abs(y-zeroY),0.8);
+      var col = v>=0 ? "#4ade80" : "#f87171";
+      bars += '<rect x="'+(cx-bw/2).toFixed(1)+'" y="'+top.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="2" fill="'+col+'"/>';
+      if (i % step === 0) xlab += '<text x="'+cx.toFixed(1)+'" y="'+(H-7)+'" text-anchor="middle" font-size="10.5" fill="#6f8078">'+monthLabel(m)+'</text>';
+    });
+
+    return '<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;">'
+      + grid + bars
+      + '<line x1="'+padL+'" y1="'+zeroY.toFixed(1)+'" x2="'+(W-padR)+'" y2="'+zeroY.toFixed(1)+'" stroke="rgba(255,255,255,0.25)" stroke-width="1"/>'
+      + xlab
+      + '</svg>';
+  }
+
+  // ---- render main ----
+  function render(){
+    var list = filtered();
+    var st = computeStats(list);
+    var rows = sortDesc(list);
+
+    var html = "";
+
+    // cumulative BB across sessions that have a rate
+    var bbList = list.filter(function(s){ return s.bbRate; });
+    var totalBB = bbList.reduce(function(a,s){ return a + s.profit / s.bbRate; }, 0);
+
+    // header
+    html += '<header>'
+      + '<div class="eyebrow-row">'
+      +   '<div class="eyebrow"><span class="suits">♠ ♥ ♦ ♣</span><span>Bankroll</span></div>'
+      +   '<button class="backup-btn" data-action="backup">▤ バックアップ</button>'
+      + '</div>'
+      + '<div class="total-label">累計収支</div>'
+      + '<div class="total-value num '+cls(st.total)+'">'+yen(st.total)+'</div>'
+      + (bbList.length ? '<div class="total-bb num">'+fmtBBsigned(totalBB)+'</div>' : '')
+      + '</header>';
+
+    // tabs
+    var tabs = [["all","すべて"],["cash","キャッシュ"],["tourney","トーナメント"]];
+    html += '<div class="tabs">';
+    tabs.forEach(function(t){
+      html += '<button class="tab'+(state.filter===t[0]?" active":"")+'" data-action="filter" data-filter="'+t[0]+'">'+t[1]+'</button>';
+    });
+    html += '</div>';
+
+    // period tabs
+    var hasNav = state.period !== "all";
+    var periods = [["all","全期間"],["year","年"],["month","月"]];
+    html += '<div class="tabs period-tabs'+(hasNav?" with-nav":"")+'">';
+    periods.forEach(function(t){
+      html += '<button class="tab'+(state.period===t[0]?" active":"")+'" data-action="period" data-period="'+t[0]+'">'+t[1]+'</button>';
+    });
+    html += '</div>';
+    if (hasNav){
+      var plabel = state.period === "year"
+        ? state.periodYear + "年"
+        : state.periodYear + "年" + state.periodMonth + "月";
+      html += '<div class="period-nav">'
+        + '<button data-action="period-prev">◀</button>'
+        + '<span class="period-label">'+plabel+'</span>'
+        + '<button data-action="period-next">▶</button>'
+        + '</div>';
+    }
+
+    // chart
+    if (list.length){
+      html += chartControls();
+      var chartSvg = state.chartType === "monthly"
+        ? monthlySVG(list, state.chartUnit)
+        : cumulativeSVG(list, state.chartUnit);
+      html += '<div class="chart">'+chartSvg+'</div>';
+    }
+
+    // stats
+    html += '<div class="stat-grid">'
+      + stat("◇","セッション数", String(st.n), "")
+      + stat("%","勝率", st.n ? Math.round(st.winRate)+"%" : "—", "")
+      + stat("↗","平均収支", st.n ? yen(st.avg) : "—", cls(st.avg))
+      + stat("◷","時給", st.perHour!==null ? yen(st.perHour) : "—", st.perHour!==null?cls(st.perHour):"")
+      + '</div>';
+
+    // cumulative premium hands
+    var handTotals = {};
+    HANDS.forEach(function(k){ handTotals[k] = 0; });
+    list.forEach(function(s){
+      if (s.hands) HANDS.forEach(function(k){ handTotals[k] += (s.hands[k] || 0); });
+    });
+    if (HANDS.some(function(k){ return handTotals[k]; })){
+      html += '<div class="hands-summary"><div class="hs-title">配られた回数（累計）</div><div class="hs-row">'
+        + HANDS.map(function(k){ return '<div class="hs-item"><span class="hn">'+k+'</span><span class="hv">'+handTotals[k]+'</span></div>'; }).join("")
+        + '</div></div>';
+    }
+
+    // list
+    html += '<div class="section-title">セッション履歴</div>';
+    if (rows.length === 0){
+      html += '<div class="empty"><div class="suits">♠ ♣</div>'
+        + '<div class="big">まだ記録がありません</div>'
+        + '<div>最初のセッションを追加して収支をつけ始めましょう。</div></div>';
+    } else {
+      html += '<div class="rows">';
+      rows.forEach(function(s){ html += rowHTML(s); });
+      html += '</div>';
+    }
+
+    document.getElementById("app").innerHTML = html;
+  }
+
+  function stat(icon, label, value, colorClass){
+    return '<div class="stat"><div class="label">'+icon+' '+label+'</div>'
+      + '<div class="value num '+colorClass+'">'+value+'</div></div>';
+  }
+
+  function handsRow(s){
+    if (!s.hands) return "";
+    var parts = HANDS.filter(function(k){ return s.hands[k]; })
+      .map(function(k){ return '<span class="rh"><b>'+k+'</b>'+(s.hands[k] > 1 ? " " + s.hands[k] : "") + '</span>'; });
+    return parts.length ? '<div class="row-hands">'+parts.join("")+'</div>' : "";
+  }
+
+  function rowHTML(s){
+    var isT = s.type === "tourney";
+    var open = !!state.expanded[s.id];
+    var venue = s.venue || (isT ? "トーナメント" : "キャッシュ");
+    var sub = esc(s.date) + (s.stakes ? " · " + esc(s.stakes) : "");
+
+    var head = '<button class="row-head" data-action="toggle" data-id="'+s.id+'">'
+      + '<div class="row-main"><div class="row-top">'
+      + '<span class="badge '+(isT?"tourney":"cash")+'">'+(isT?"TOURNEY":"CASH")+'</span>'
+      + '<span class="row-venue">'+esc(venue)+'</span></div>'
+      + '<div class="row-sub">'+sub+'</div>'
+      + handsRow(s)
+      + '</div>'
+      + '<div class="row-amt num '+cls(s.profit)+'">'+yen(s.profit)+'</div></button>';
+
+    var detail = "";
+    if (open){
+      var buyinText;
+      if (s.unitChips != null && s.buyinCount){
+        buyinText = Number(s.unitChips).toLocaleString("ja-JP") + "ch × " + s.buyinCount + " = " + yenPlain(s.buyin);
+      } else if (s.buyinCount && s.buyinCount > 1 && s.buyinUnit != null){
+        buyinText = yenPlain(s.buyinUnit) + " × " + s.buyinCount + " = " + yenPlain(s.buyin);
+      } else {
+        buyinText = yenPlain(s.buyin);
+      }
+      var meta = '';
+      if (s.bbRate){
+        meta += '<span class="row-bb '+cls(s.profit)+'">収支 '+fmtBBsigned(s.profit/s.bbRate)+'</span>';
+        meta += s.chipsPerBB
+          ? '<span>1BB='+Number(s.chipsPerBB).toLocaleString("ja-JP")+'ch=¥'+Number(s.bbRate).toLocaleString("ja-JP")+'</span>'
+          : '<span>1BB=¥'+Number(s.bbRate).toLocaleString("ja-JP")+'</span>';
+      }
+      meta += '<span>バイイン '+buyinText+'</span>';
+      if (s.addon) meta += '<span>アドオン '+yenPlain(s.addon)+'</span>';
+      meta += (s.cashChips != null)
+        ? '<span>'+(s.type==="tourney"?"賞金":"回収")+' '+Number(s.cashChips).toLocaleString("ja-JP")+'ch = '+yenPlain(s.cashout)+'</span>'
+        : '<span>'+(s.type==="tourney"?"賞金":"回収")+' '+yenPlain(s.cashout)+'</span>';
+      if (s.expenses) meta += '<span>諸経費 '+yenPlain(s.expenses)+'</span>';
+      if (s.hours){ meta += '<span>'+esc(s.hours)+'時間</span>'
+        + '<span>時給 '+yen(s.profit/s.hours)+'</span>'; }
+      detail = '<div class="row-detail"><div class="detail-meta">'+meta+'</div>'
+        + (s.note ? '<div class="detail-note">'+esc(s.note)+'</div>' : '')
+        + '<div class="detail-actions">'
+        + '<button class="mini-btn mini-edit" data-action="edit" data-id="'+s.id+'">✎ 編集</button>'
+        + '<button class="mini-btn mini-del" data-action="delete" data-id="'+s.id+'">🗑 削除</button>'
+        + '</div></div>';
+    }
+    return '<div class="row">'+head+detail+'</div>';
+  }
+
+  // ---- session modal ----
+  function findSession(id){
+    for (var i=0;i<state.sessions.length;i++) if (String(state.sessions[i].id)===String(id)) return state.sessions[i];
+    return null;
+  }
+
+  function openModal(session){
+    var f = session || { id:null, date:todayStr(), type:"cash", venue:"", stakes:"", buyin:"", cashout:"", hours:"", note:"" };
+    var isT = f.type === "tourney";
+    var ph = phFor(f.type);
+    var count = f.buyinCount != null ? f.buyinCount : 1;
+
+    var yenPerBB = (!isT && f.bbRate != null && f.bbRate !== "") ? Number(f.bbRate) : "";
+    var chipsPerBB = (!isT && f.chipsPerBB != null && f.chipsPerBB !== "") ? Number(f.chipsPerBB) : "";
+    var ypc = (Number(chipsPerBB) > 0 && Number(yenPerBB) > 0) ? Number(yenPerBB) / Number(chipsPerBB) : 1;
+
+    var unitShown = "";
+    var cashShown = (f.cashout !== "" && f.cashout != null) ? f.cashout : "";
+    if (isT){
+      unitShown = f.buyinUnit != null ? f.buyinUnit : (f.buyin !== "" && f.buyin != null ? f.buyin : "");
+      cashShown = (f.cashout !== "" && f.cashout != null) ? f.cashout : "";
+    } else {
+      unitShown = f.unitChips != null ? f.unitChips : (f.buyinUnit != null ? Math.round(f.buyinUnit / ypc) : "");
+      cashShown = f.cashChips != null ? f.cashChips : (f.cashout != null && f.cashout !== "" ? Math.round(f.cashout / ypc) : "");
+    }
+    var expensesShown = (f.expenses != null && f.expenses !== "") ? f.expenses : "";
+    var addonShown = (f.addon != null && f.addon !== "") ? f.addon : "";
+
+    var html = '<div class="overlay" data-action="close-modal">'
+      + '<div class="sheet" id="sheet">'
+      + '<div class="sheet-head">'
+      +   '<button class="x" data-action="close-modal">‹ 戻る</button>'
+      +   '<div class="sheet-title">'+(f.id?"セッションを編集":"新しいセッション")+'</div>'
+      +   '<button class="x" data-action="close-modal">✕</button>'
+      + '</div>'
+      + '<div class="type-toggle">'
+      +   '<button class="type-opt'+(!isT?" active":"")+'" data-action="set-type" data-type="cash">キャッシュ</button>'
+      +   '<button class="type-opt'+(isT?" active":"")+'" data-action="set-type" data-type="tourney">トーナメント</button>'
+      + '</div>'
+      + field("日付", '<input type="date" id="f-date" value="'+esc(f.date)+'">')
+      // ---- venue ----
+      + '<label class="field">'
+      +   '<span class="field-label" id="f-venue-label">'+(isT?"会場 / サイト":"店舗 / サイト")+'</span>'
+      +   '<div class="preset-row" id="venue-row"></div>'
+      +   '<input id="f-venue" value="'+esc(f.venue)+'" placeholder="'+ph.venue+'">'
+      + '</label>'
+      // ---- stakes + rate ----
+      + '<label class="field">'
+      +   '<span class="field-label" id="f-stakes-label">'+(isT?"ブラインド / 種別":"ステークス / レート")+'</span>'
+      +   '<div class="preset-row" id="stake-row"></div>'
+      +   '<input id="f-stakes" value="'+esc(f.stakes)+'" placeholder="'+ph.stakes+'">'
+      +   '<div class="rate-line'+(isT?" hidden":"")+'" id="rate-line">'
+      +     '1BB = <input id="f-bb-chips" type="number" inputmode="numeric" value="'+esc(chipsPerBB)+'" placeholder="チップ" oninput="__rateChange()">'
+      +     '<span>チップ =</span>'
+      +     '<input id="f-bb-yen" type="number" inputmode="numeric" value="'+esc(yenPerBB)+'" placeholder="円" oninput="__rateChange()">'
+      +     '<span>円</span>'
+      +   '</div>'
+      + '</label>'
+      // ---- buyin box ----
+      + '<div class="buyin-box">'
+      +   '<div class="field-label" id="f-buyin-label">'+(isT?"バイイン額":"バイイン")+'</div>'
+      +   '<div class="preset-row" id="preset-row"></div>'
+      +   '<div class="row2">'
+      +     '<div><span class="sub-label" id="f-unit-label">1バイインの額</span>'
+      +       '<input id="f-buyin-unit" type="number" inputmode="numeric" value="'+esc(unitShown)+'" placeholder="0" oninput="__preview()"></div>'
+      +     '<div id="count-wrap"><span class="sub-label" id="count-label">回数</span>'
+      +       '<div class="stepper">'
+      +         '<button type="button" data-action="count-dec">−</button>'
+      +         '<span class="count" id="f-count-val">'+count+'</span>'
+      +         '<button type="button" data-action="count-inc">＋</button>'
+      +       '</div></div>'
+      +   '</div>'
+      +   '<div class="buyin-total" id="buyin-total-wrap">合計 <span id="f-buyin-total" class="num">¥0</span></div>'
+      + '</div>'
+      + '<label class="field'+(isT?"":" hidden")+'" id="addon-field">'
+      +   '<span class="field-label">アドオン（任意）</span>'
+      +   '<input id="f-addon" type="number" inputmode="numeric" value="'+esc(addonShown)+'" placeholder="0" oninput="__preview()">'
+      + '</label>'
+      + '<label class="field'+(isT?"":" hidden")+'" id="expenses-field">'
+      +   '<span class="field-label">諸経費（交通費・飲食など）</span>'
+      +   '<input id="f-expenses" type="number" inputmode="numeric" value="'+esc(expensesShown)+'" placeholder="0" oninput="__preview()">'
+      + '</label>'
+      + field2("f-cashout-label", (isT?"賞金":"回収額"),
+          '<input id="f-cashout" type="number" inputmode="numeric" value="'+esc(cashShown)+'" placeholder="0" oninput="__preview()">'
+          + '<div class="conv" id="f-cashout-conv"></div>')
+      + field("プレイ時間（任意・時給計算に使用）",
+          '<input id="f-hours" type="number" inputmode="decimal" value="'+esc(f.hours)+'" placeholder="例: 4">')
+      + '<div class="field">'
+      +   '<span class="field-label">配られた回数（任意）</span>'
+      +   '<div class="hands-grid">'
+      +     handCell("AA", handVal(f, "AA")) + handCell("AK", handVal(f, "AK"))
+      +     handCell("KK", handVal(f, "KK")) + handCell("QQ", handVal(f, "QQ"))
+      +   '</div>'
+      + '</div>'
+      + field("メモ（任意）",
+          '<textarea id="f-note" rows="2" placeholder="調子、相手、反省点など">'+esc(f.note)+'</textarea>')
+      + '<div class="preview"><span class="lbl">この収支</span>'
+      +   '<span class="val num" id="f-preview">¥0</span></div>'
+      + '<button class="primary" data-action="save-session" data-id="'+(f.id==null?"":f.id)+'">'
+      +   (f.id?"変更を保存":"記録する")+'</button>'
+      + '</div></div>';
+
+    document.getElementById("modal-root").innerHTML = html;
+    document.getElementById("sheet").dataset.type = f.type;
+    renderPresets();
+    renderVenues();
+    renderStakes();
+    updateBuyinMode();
+  }
+
+  function phFor(type){
+    return type === "tourney"
+      ? { venue:"例: 〇〇カジノ", stakes:"例: NLH" }
+      : { venue:"例: 〇〇ラウンジ", stakes:"例: 1/3" };
+  }
+  function field(label, inner){
+    return '<label class="field"><span class="field-label">'+label+'</span>'+inner+'</label>';
+  }
+  function field2(labelId, label, inner){
+    return '<label class="field"><span class="field-label" id="'+labelId+'">'+label+'</span>'+inner+'</label>';
+  }
+
+  var HANDS = ["AA","AK","KK","QQ"];
+  function handVal(f, name){ return (f.hands && f.hands[name]) ? f.hands[name] : 0; }
+  function handCell(name, val){
+    return '<div class="hand-cell"><span class="hand-name">'+name+'</span>'
+      + '<div class="hand-stepper">'
+      + '<button type="button" data-action="hand-dec" data-hand="'+name+'">−</button>'
+      + '<span class="hc" id="hand-'+name+'">'+(val||0)+'</span>'
+      + '<button type="button" data-action="hand-inc" data-hand="'+name+'">＋</button>'
+      + '</div></div>';
+  }
+  function changeHand(name, delta){
+    var el = elid("hand-"+name);
+    if (!el) return;
+    el.textContent = Math.max(0, (parseInt(el.textContent, 10) || 0) + delta);
+  }
+  function collectHands(){
+    var h = {};
+    HANDS.forEach(function(n){ h[n] = parseInt(eltext("hand-"+n), 10) || 0; });
+    return h;
+  }
+
+  function elid(x){ return document.getElementById(x); }
+  function elval(x){ var e = elid(x); return e ? e.value : ""; }
+  function eltext(x){ var e = elid(x); return e ? e.textContent : ""; }
+  function round1(n){ return Math.round(n*10)/10; }
+  function fmtBB(n){ var r = round1(n); return (r % 1 === 0 ? r : r.toFixed(1)) + "BB"; }
+  function fmtBBsigned(n){ var r = round1(n); var s = r > 0 ? "+" : ""; return s + (r % 1 === 0 ? r : r.toFixed(1)) + "BB"; }
+
+  // cash games are always chip-based; no rate set => 1 chip = 1 yen (no BB)
+  function getRates(){
+    var sheet = elid("sheet");
+    if (!sheet || sheet.dataset.type === "tourney") return { mode:"tourney", yenPerChip:1, chipsPerBB:null, yenPerBB:null };
+    var yenPerBB = Number(elval("f-bb-yen")) || 0;
+    var chipsPerBB = Number(elval("f-bb-chips")) || 0;
+    if (yenPerBB > 0 && chipsPerBB > 0){
+      return { mode:"chip", yenPerBB:yenPerBB, chipsPerBB:chipsPerBB, yenPerChip: yenPerBB/chipsPerBB };
+    }
+    return { mode:"chip", yenPerBB:null, chipsPerBB:null, yenPerChip:1 };
+  }
+
+  // cash = chip layout; tourney = buyin(+rebuys) + addon + expenses + prize
+  function updateBuyinMode(){
+    var isT = elid("sheet").dataset.type === "tourney";
+    var buyinLbl = elid("f-buyin-label");
+    if (buyinLbl) buyinLbl.textContent = isT ? "バイイン / リバイ" : "バイイン";
+    var unitLbl = elid("f-unit-label");
+    if (unitLbl){ unitLbl.textContent = isT ? "バイイン額（1回）" : "1バイイン (チップ)"; unitLbl.classList.remove("hidden"); }
+    var countLbl = elid("count-label");
+    if (countLbl) countLbl.textContent = isT ? "回数（初回+リバイ）" : "回数";
+    var cashLbl = elid("f-cashout-label");
+    if (cashLbl) cashLbl.textContent = isT ? "賞金" : "回収額 (チップ)";
+    var countWrap = elid("count-wrap");
+    if (countWrap) countWrap.classList.remove("hidden");
+    var totalWrap = elid("buyin-total-wrap");
+    if (totalWrap) totalWrap.classList.remove("hidden");
+    var addonField = elid("addon-field");
+    if (addonField) addonField.classList.toggle("hidden", !isT);
+    var expField = elid("expenses-field");
+    if (expField) expField.classList.toggle("hidden", !isT);
+    renderPresets(); // presets are per-mode (chip for cash, yen for tourney)
+    __preview();
+  }
+
+  window.__rateChange = function(){ updateBuyinMode(); };
+
+  // live buyin total + profit preview (exposed for oninput)
+  window.__preview = function(){
+    if (!elid("f-buyin-unit") || !elid("f-count-val")) return;
+    var isT = elid("sheet").dataset.type === "tourney";
+    var r = getRates();
+    var unitRaw = Number(elval("f-buyin-unit")) || 0;
+    var count = parseInt(eltext("f-count-val"), 10) || 1;
+    var cashRaw = Number(elval("f-cashout")) || 0;
+    var ypc = isT ? 1 : r.yenPerChip;
+    var hasBB = !isT && !!r.chipsPerBB;
+
+    var buyinYen = unitRaw * ypc * count;
+    var cashYen = cashRaw * ypc;
+    var addon = isT ? (Number(elval("f-addon")) || 0) : 0;
+    var expenses = isT ? (Number(elval("f-expenses")) || 0) : 0;
+    var buyinBB = hasBB ? (unitRaw * count / r.chipsPerBB) : 0;
+    var cashBB = hasBB ? (cashRaw / r.chipsPerBB) : 0;
+    var p = cashYen - buyinYen - addon - expenses;
+
+    var totalEl = elid("f-buyin-total");
+    if (totalEl) totalEl.textContent = hasBB ? (yenPlain(buyinYen) + " (" + fmtBB(buyinBB) + ")") : yenPlain(buyinYen);
+
+    var conv = elid("f-cashout-conv");
+    if (conv) conv.textContent = (!isT && ypc !== 1 && cashRaw)
+      ? ("= " + yenPlain(cashYen) + (hasBB ? " (" + fmtBB(cashBB) + ")" : ""))
+      : "";
+
+    var prev = elid("f-preview");
+    if (prev){
+      prev.textContent = hasBB ? (yen(p) + "  (" + fmtBBsigned(p / r.yenPerBB) + ")") : yen(p);
+      prev.className = "val num " + cls(p);
+    }
+  };
+
+  function changeCount(delta){
+    var el = document.getElementById("f-count-val");
+    if (!el) return;
+    var v = Math.max(1, (parseInt(el.textContent, 10) || 1) + delta);
+    el.textContent = v;
+    __preview();
+  }
+
+  function presetLabel(v, u){
+    return u === "chip" ? Number(v).toLocaleString("ja-JP") + "ch"
+      : u === "bb" ? v + "BB"
+      : yenPlain(v);
+  }
+  function presetUnitWord(u){
+    return u === "chip" ? "チップ数" : u === "bb" ? "BB" : "額";
+  }
+
+  function renderPresets(){
+    var row = document.getElementById("preset-row");
+    if (!row) return;
+    var sheet = elid("sheet");
+    var u = (sheet && sheet.dataset.type === "tourney") ? "yen" : "chip";
+    var ps = state.presets.filter(function(p){ return p.u === u; })
+      .sort(function(a,b){ return a.v - b.v; });
+    var html = "";
+    ps.forEach(function(p){
+      html += '<span class="chip" data-action="preset-pick" data-val="'+p.v+'">'
+        + presetLabel(p.v, u)
+        + '<span class="chip-x" data-action="preset-del" data-val="'+p.v+'" data-unit="'+u+'">×</span></span>';
+    });
+    if (ps.length === 0){
+      html += '<span class="preset-empty">よく使う'+presetUnitWord(u)+'を入れて「＋登録」すると、次回からタップで呼び出せます</span>';
+    }
+    html += '<button type="button" class="chip-add" data-action="preset-add">＋ この'+presetUnitWord(u)+'を登録</button>';
+    row.innerHTML = html;
+  }
+
+  function pickPreset(val){
+    var el = document.getElementById("f-buyin-unit");
+    if (el){ el.value = val; __preview(); }
+  }
+  function addPreset(){
+    var sheet = elid("sheet");
+    var u = (sheet && sheet.dataset.type === "tourney") ? "yen" : "chip";
+    var el = document.getElementById("f-buyin-unit");
+    var v = el ? Number(el.value) : 0;
+    if (!v || v <= 0) return;
+    var dup = state.presets.some(function(p){ return p.u === u && p.v === v; });
+    if (!dup){
+      state.presets.push({ v: v, u: u });
+      savePresets();
+      renderPresets();
+    }
+  }
+  function delPreset(val, unit){
+    val = Number(val);
+    state.presets = state.presets.filter(function(p){ return !(p.v === val && p.u === unit); });
+    savePresets();
+    renderPresets();
+  }
+
+  // ---- venue presets ----
+  function renderVenues(){
+    var row = elid("venue-row");
+    if (!row) return;
+    var html = "";
+    state.venues.forEach(function(v){
+      html += '<span class="chip" data-action="venue-pick" data-val="'+esc(v)+'">'+esc(v)
+        + '<span class="chip-x" data-action="venue-del" data-val="'+esc(v)+'">×</span></span>';
+    });
+    if (state.venues.length === 0){
+      html += '<span class="preset-empty">店舗名を入れて「＋登録」で保存できます</span>';
+    }
+    html += '<button type="button" class="chip-add" data-action="venue-add">＋ 登録</button>';
+    row.innerHTML = html;
+  }
+  function pickVenue(v){ var el = elid("f-venue"); if (el) el.value = v; }
+  function addVenue(){
+    var v = (elval("f-venue") || "").trim();
+    if (!v) return;
+    if (state.venues.indexOf(v) < 0){ state.venues.push(v); saveVenues(); renderVenues(); }
+  }
+  function delVenue(v){
+    state.venues = state.venues.filter(function(x){ return x !== v; });
+    saveVenues();
+    renderVenues();
+  }
+
+  // ---- stakes presets (name + 1BB = chips = yen) ----
+  function renderStakes(){
+    var row = elid("stake-row");
+    if (!row) return;
+    var html = "";
+    state.stakes.forEach(function(s, i){
+      var tag = "";
+      if (s.chips && s.yen) tag = ' <span class="chip-rate">'+Number(s.chips).toLocaleString("ja-JP")+'ch=¥'+Number(s.yen).toLocaleString("ja-JP")+'</span>';
+      else if (s.yen) tag = ' <span class="chip-rate">¥'+Number(s.yen).toLocaleString("ja-JP")+'/BB</span>';
+      html += '<span class="chip" data-action="stake-pick" data-idx="'+i+'">'+esc(s.name)+tag
+        + '<span class="chip-x" data-action="stake-del" data-idx="'+i+'">×</span></span>';
+    });
+    if (state.stakes.length === 0){
+      html += '<span class="preset-empty">ステークス名とレートを入れて「＋登録」</span>';
+    }
+    html += '<button type="button" class="chip-add" data-action="stake-add">＋ 登録</button>';
+    row.innerHTML = html;
+  }
+  function pickStake(idx){
+    var s = state.stakes[Number(idx)];
+    if (!s) return;
+    if (elid("f-stakes")) elid("f-stakes").value = s.name;
+    if (elid("f-bb-chips")) elid("f-bb-chips").value = s.chips ? s.chips : "";
+    if (elid("f-bb-yen")) elid("f-bb-yen").value = s.yen ? s.yen : "";
+    updateBuyinMode();
+  }
+  function addStake(){
+    var name = (elval("f-stakes") || "").trim();
+    var chips = Number(elval("f-bb-chips")) || 0;
+    var yen = Number(elval("f-bb-yen")) || 0;
+    if (!name) return;
+    var rec = { name: name, chips: chips || null, yen: yen || null };
+    var found = false;
+    state.stakes = state.stakes.map(function(s){
+      if (s.name === name){ found = true; return rec; }
+      return s;
+    });
+    if (!found) state.stakes.push(rec);
+    saveStakes();
+    renderStakes();
+  }
+  function delStake(idx){
+    idx = Number(idx);
+    state.stakes = state.stakes.filter(function(_, i){ return i !== idx; });
+    saveStakes();
+    renderStakes();
+  }
+
+  function setType(type){
+    var sheet = document.getElementById("sheet");
+    if (!sheet) return;
+    sheet.dataset.type = type;
+    var opts = sheet.querySelectorAll(".type-opt");
+    opts.forEach(function(o){ o.classList.toggle("active", o.dataset.type === type); });
+    var isT = type === "tourney";
+    var ph = phFor(type);
+    sheet.querySelector("#f-venue-label").textContent = isT?"会場 / サイト":"店舗 / サイト";
+    sheet.querySelector("#f-stakes-label").textContent = isT?"ブラインド / 種別":"ステークス / レート";
+    sheet.querySelector("#f-buyin-label").textContent = isT?"バイイン合計":"バイイン";
+    sheet.querySelector("#f-cashout-label").textContent = isT?"獲得賞金":"回収額";
+    sheet.querySelector("#f-venue").placeholder = ph.venue;
+    sheet.querySelector("#f-stakes").placeholder = ph.stakes;
+    var wrap = sheet.querySelector("#rate-line");
+    if (wrap) wrap.classList.toggle("hidden", isT); // BB/chip rate only applies to cash games
+    updateBuyinMode();
+  }
+
+  function saveSession(id){
+    var sheet = document.getElementById("sheet");
+    var type = sheet.dataset.type || "cash";
+    var isT = type === "tourney";
+    var r = getRates();
+    var ypc = isT ? 1 : r.yenPerChip;
+    var unitRaw = Number(document.getElementById("f-buyin-unit").value)||0;
+    var count = parseInt(document.getElementById("f-count-val").textContent, 10)||1;
+    var cashRaw = Number(document.getElementById("f-cashout").value)||0;
+    var addon = isT ? (Number(document.getElementById("f-addon").value)||0) : 0;
+    var expenses = isT ? (Number(document.getElementById("f-expenses").value)||0) : 0;
+
+    var unitYen = unitRaw * ypc;
+    var buyin = unitYen * count;
+    var cashout = cashRaw * ypc;
+
+    var hoursRaw = document.getElementById("f-hours").value;
+    var rec = {
+      id: id ? Number(id) : Date.now(),
+      date: document.getElementById("f-date").value || todayStr(),
+      type: type,
+      venue: document.getElementById("f-venue").value.trim(),
+      stakes: document.getElementById("f-stakes").value.trim(),
+      bbRate: (!isT && r.yenPerBB) ? r.yenPerBB : null,
+      chipsPerBB: (!isT && r.chipsPerBB) ? r.chipsPerBB : null,
+      buyin: buyin,
+      buyinUnit: unitYen,
+      buyinCount: count,
+      unitChips: isT ? null : unitRaw,
+      cashChips: isT ? null : cashRaw,
+      addon: addon,
+      expenses: expenses,
+      cashout: cashout,
+      hours: hoursRaw === "" ? null : Number(hoursRaw),
+      hands: collectHands(),
+      note: document.getElementById("f-note").value.trim(),
+      profit: cashout - buyin - addon - expenses
+    };
+    var exists = false;
+    state.sessions = state.sessions.map(function(s){
+      if (String(s.id) === String(rec.id)){ exists = true; return rec; }
+      return s;
+    });
+    if (!exists) state.sessions.push(rec);
+    save();
+    closeModal();
+    render();
+  }
+
+  function removeSession(id){
+    state.sessions = state.sessions.filter(function(s){ return String(s.id) !== String(id); });
+    delete state.expanded[id];
+    save();
+    render();
+  }
+
+  function closeModal(){ document.getElementById("modal-root").innerHTML = ""; }
+
+  // ---- backup modal ----
+  function backupJSON(){ return JSON.stringify(state.sessions, null, 2); }
+
+  function openBackup(){
+    var html = '<div class="overlay" data-action="close-modal">'
+      + '<div class="sheet" id="sheet">'
+      + '<div class="sheet-head"><div class="sheet-title">バックアップ</div>'
+      +   '<button class="x" data-action="close-modal">✕</button></div>'
+      + '<div class="bk-tabs">'
+      +   '<button class="bk-tab active" id="bk-tab-export" data-action="bk-tab" data-tab="export">書き出す</button>'
+      +   '<button class="bk-tab" id="bk-tab-import" data-action="bk-tab" data-tab="import">復元する</button>'
+      + '</div>'
+      // export
+      + '<div id="bk-export">'
+      +   '<p class="hint">下のテキストがあなたの全記録（'+state.sessions.length+'件）です。コピーしてメモ・メール・クラウドに保存しておけば、いつでも復元できます。</p>'
+      +   '<textarea id="bk-export-area" class="mono" rows="6" readonly>'+esc(backupJSON())+'</textarea>'
+      +   '<div class="btn-row" style="margin-top:12px;">'
+      +     '<button class="primary" data-action="copy-backup" id="bk-copy">⧉ コピー</button>'
+      +     '<button class="ghost" data-action="download-backup" style="flex:0 0 auto;">⤓ ファイル</button>'
+      +   '</div>'
+      + '</div>'
+      // import
+      + '<div id="bk-import" class="hidden">'
+      +   '<p class="hint">以前書き出したテキストを貼り付けるか、ファイルを選んで読み込みます。</p>'
+      +   '<label class="file-label">⤒ ファイルを選ぶ'
+      +     '<input type="file" id="bk-file" accept=".json,application/json,text/plain" class="hidden">'
+      +   '</label>'
+      +   '<textarea id="bk-import-area" class="mono" rows="6" placeholder="ここにバックアップのテキストを貼り付け"></textarea>'
+      +   '<div id="bk-result"></div>'
+      +   '<div class="btn-row" style="margin-top:12px;">'
+      +     '<button class="primary" data-action="import" data-mode="replace">置き換えて復元</button>'
+      +     '<button class="ghost" data-action="import" data-mode="merge" style="flex:1;">追加でマージ</button>'
+      +   '</div>'
+      +   '<p class="small">「置き換えて復元」は今の記録を全部上書きします。「追加でマージ」は今の記録を残したまま、無い分だけ足します。</p>'
+      + '</div>'
+      + '</div></div>';
+
+    document.getElementById("modal-root").innerHTML = html;
+
+    document.getElementById("bk-file").addEventListener("change", function(e){
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function(){ document.getElementById("bk-import-area").value = String(reader.result||""); };
+      reader.readAsText(file);
+    });
+  }
+
+  function backupTab(tab){
+    var ex = document.getElementById("bk-export");
+    var im = document.getElementById("bk-import");
+    var te = document.getElementById("bk-tab-export");
+    var ti = document.getElementById("bk-tab-import");
+    var isEx = tab === "export";
+    ex.classList.toggle("hidden", !isEx);
+    im.classList.toggle("hidden", isEx);
+    te.classList.toggle("active", isEx);
+    ti.classList.toggle("active", !isEx);
+  }
+
+  function copyBackup(){
+    var text = backupJSON();
+    var btn = document.getElementById("bk-copy");
+    function ok(){ if(btn){ btn.textContent = "✓ コピーしました"; setTimeout(function(){ btn.textContent = "⧉ コピー"; },1800); } }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(ok, selectFallback);
+    } else { selectFallback(); }
+    function selectFallback(){
+      var ta = document.getElementById("bk-export-area");
+      if (ta){ ta.focus(); ta.select(); }
+    }
+  }
+
+  function downloadBackup(){
+    try{
+      var blob = new Blob([backupJSON()], {type:"application/json"});
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = "poker-backup-"+todayStr()+".json";
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    } catch(e){ alert("この環境ではダウンロードできません。コピーをお使いください。"); }
+  }
+
+  function runImport(mode){
+    var text = document.getElementById("bk-import-area").value;
+    var box = document.getElementById("bk-result");
+    function show(okFlag, msg){
+      box.innerHTML = '<div class="result '+(okFlag?"ok":"err")+'">'+esc(msg)+'</div>';
+    }
+    if (!text.trim()){ show(false, "テキストが空です"); return; }
+    var parsed;
+    try { parsed = JSON.parse(text); } catch(e){ show(false, "読み込めませんでした: 形式が違います"); return; }
+    var arr = Array.isArray(parsed) ? parsed : parsed.sessions;
+    if (!Array.isArray(arr)){ show(false, "読み込めませんでした: 形式が違います"); return; }
+
+    var clean = arr.filter(function(x){ return x && typeof x === "object"; }).map(function(x){
+      var b = Number(x.buyin)||0, c = Number(x.cashout)||0;
+      var unit = x.buyinUnit != null ? Number(x.buyinUnit) : null;
+      var cnt = x.buyinCount != null ? Number(x.buyinCount) : null;
+      return {
+        id: x.id != null ? x.id : (Date.now() + Math.floor(Math.random()*100000)),
+        date: x.date || todayStr(),
+        type: x.type === "tourney" ? "tourney" : "cash",
+        venue: x.venue || "",
+        stakes: x.stakes || "",
+        bbRate: (x.bbRate != null && x.bbRate !== "") ? Number(x.bbRate) : null,
+        chipsPerBB: (x.chipsPerBB != null && x.chipsPerBB !== "") ? Number(x.chipsPerBB) : null,
+        buyin: b,
+        buyinUnit: unit,
+        buyinCount: cnt,
+        unitChips: (x.unitChips != null && x.unitChips !== "") ? Number(x.unitChips) : null,
+        cashChips: (x.cashChips != null && x.cashChips !== "") ? Number(x.cashChips) : null,
+        addon: (x.addon != null && x.addon !== "") ? Number(x.addon) : 0,
+        expenses: (x.expenses != null && x.expenses !== "") ? Number(x.expenses) : 0,
+        cashout: c,
+        hours: (x.hours == null || x.hours === "") ? null : Number(x.hours),
+        hands: (x.hands && typeof x.hands === "object")
+          ? { AA:Number(x.hands.AA)||0, AK:Number(x.hands.AK)||0, QQ:Number(x.hands.QQ)||0, KK:Number(x.hands.KK)||0 }
+          : null,
+        note: x.note || "",
+        profit: c - b
+          - ((x.addon != null && x.addon !== "") ? Number(x.addon) : 0)
+          - ((x.expenses != null && x.expenses !== "") ? Number(x.expenses) : 0)
+      };
+    });
+
+    if (mode === "merge"){
+      var ids = {};
+      state.sessions.forEach(function(s){ ids[s.id] = true; });
+      var add = clean.filter(function(s){ return !ids[s.id]; });
+      state.sessions = state.sessions.concat(add);
+    } else {
+      state.sessions = clean;
+    }
+    save();
+    show(true, clean.length + "件を読み込みました。");
+    render();
+  }
+
+  // ---- event delegation ----
+  document.addEventListener("click", function(e){
+    var el = e.target.closest("[data-action]");
+    if (!el) return;
+    var a = el.dataset.action;
+
+    if (a === "add"){ openModal(null); }
+    else if (a === "backup"){ openBackup(); }
+    else if (a === "filter"){ state.filter = el.dataset.filter; render(); }
+    else if (a === "period"){ state.period = el.dataset.period; render(); }
+    else if (a === "period-prev"){ shiftPeriod(-1); }
+    else if (a === "period-next"){ shiftPeriod(1); }
+    else if (a === "chart-type"){ state.chartType = el.dataset.ctype; render(); }
+    else if (a === "chart-unit"){ state.chartUnit = el.dataset.cunit; render(); }
+    else if (a === "toggle"){
+      var id = el.dataset.id;
+      state.expanded[id] = !state.expanded[id];
+      render();
+    }
+    else if (a === "edit"){ openModal(findSession(el.dataset.id)); }
+    else if (a === "delete"){ removeSession(el.dataset.id); }
+    else if (a === "set-type"){ setType(el.dataset.type); }
+    else if (a === "preset-pick"){ pickPreset(el.dataset.val); }
+    else if (a === "preset-add"){ addPreset(); }
+    else if (a === "preset-del"){ delPreset(el.dataset.val, el.dataset.unit); }
+    else if (a === "venue-pick"){ pickVenue(el.dataset.val); }
+    else if (a === "venue-add"){ addVenue(); }
+    else if (a === "venue-del"){ delVenue(el.dataset.val); }
+    else if (a === "stake-pick"){ pickStake(el.dataset.idx); }
+    else if (a === "stake-add"){ addStake(); }
+    else if (a === "stake-del"){ delStake(el.dataset.idx); }
+    else if (a === "count-dec"){ changeCount(-1); }
+    else if (a === "count-inc"){ changeCount(1); }
+    else if (a === "hand-dec"){ changeHand(el.dataset.hand, -1); }
+    else if (a === "hand-inc"){ changeHand(el.dataset.hand, 1); }
+    else if (a === "save-session"){ saveSession(el.dataset.id); }
+    else if (a === "bk-tab"){ backupTab(el.dataset.tab); }
+    else if (a === "copy-backup"){ copyBackup(); }
+    else if (a === "download-backup"){ downloadBackup(); }
+    else if (a === "import"){ runImport(el.dataset.mode); }
+    else if (a === "close-modal"){
+      // close on the X / back control, or when the dark overlay itself is tapped
+      if (el.classList.contains("x")) closeModal();
+      else if (el.classList.contains("overlay") && e.target === el) closeModal();
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
